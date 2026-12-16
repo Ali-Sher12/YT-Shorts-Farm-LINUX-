@@ -9,6 +9,7 @@ int FPS = 60;
 int screenWidth = 1155;
 int screenHeight = 2200;
 int PolygonSides = 5;
+float polygon_radius_override = -1; // -1 = derive the polygon radius from the screen size
 int total_balls = 3;
 float rotationSpeed_Polygon = 0.085;
 float rotationSpeed_ball = 0.025;//Superman rotation is changed from this
@@ -19,9 +20,11 @@ float ball_terminal_velocity = 30;
 float gravity_strength = 0.3;
 bool gravity_true = true;
 bool friction_enabled = false;
+float ball_friction_coefficient = 0.3;
 bool ball_to_ball_collision = true;
 bool backgroundScroll = true;
 bool screenTypeHoriz = true;
+bool auto_screen_type = true;
 bool drawHealth = true;
 
 bool spiderman_slows = true;

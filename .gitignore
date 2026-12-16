@@ -1,0 +1,7 @@
+# Build output
+/app
+
+# Generated clips
+/output*.mp4
+/temp_video.mp4
+/temp_audio.wav

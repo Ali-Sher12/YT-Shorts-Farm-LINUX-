@@ -16,6 +16,10 @@
 // Global frame counter to align video frames and audio play timestamps
 inline std::uint64_t currentFrameIndex = 0;
 
+// Destination for the finished clip. main.cpp sets this per round so a batch
+// of rounds produces one video per round instead of overwriting output.mp4.
+inline std::string recorderOutputFile = "output.mp4";
+
 #include <csignal>
 inline volatile std::sig_atomic_t g_signalStatus = 0;
 inline void handleCloseSignal(int signal) {
@@ -47,6 +51,13 @@ public:
         float volume = 100.0f;
     };
     std::vector<MusicEvent> musicEvents;
+
+    // Called between rounds so audio events from a previous round do not leak
+    // into the next clip.
+    void clear() {
+        soundEvents.clear();
+        musicEvents.clear();
+    }
 
     void addSoundEvent(const sf::SoundBuffer* buffer, std::uint64_t startFrame, float volume, float pitch, bool looping, std::uint64_t* outEventIndex) {
         SoundEvent ev;
@@ -445,11 +456,11 @@ private:
             std::cout << "[Offline Recorder] Mixing audio tracks..." << std::endl;
             AudioMixer::getInstance().mixAndSaveWav("temp_audio.wav", currentFrameIndex, 44100);
 
-            std::cout << "[Offline Recorder] Muxing video and audio into output.mp4..." << std::endl;
-            std::string muxCmd = "./bin/ffmpeg -y -i temp_video.mp4 -i temp_audio.wav -c:v copy -c:a aac -shortest output.mp4";
+            std::cout << "[Offline Recorder] Muxing video and audio into " << recorderOutputFile << "..." << std::endl;
+            std::string muxCmd = "./bin/ffmpeg -y -i temp_video.mp4 -i temp_audio.wav -c:v copy -c:a aac -shortest \"" + recorderOutputFile + "\"";
             int ret = system(muxCmd.c_str());
             if (ret == 0) {
-                std::cout << "[Offline Recorder] Successfully created output.mp4!" << std::endl;
+                std::cout << "[Offline Recorder] Successfully created " << recorderOutputFile << "!" << std::endl;
             } else {
                 std::cerr << "Error: Muxing failed with code " << ret << std::endl;
             }

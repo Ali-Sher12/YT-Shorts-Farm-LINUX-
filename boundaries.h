@@ -31,7 +31,7 @@ class N_Sided_Polygon_Boundary{
             centerPair.x = screenWidth/2;            
             centerPair.y = radius;
             centerPair.y+=20;
-            screenTypeHoriz = false;
+            if(auto_screen_type) screenTypeHoriz = false;
         }
     
         else{ 
@@ -39,7 +39,12 @@ class N_Sided_Polygon_Boundary{
             centerPair.x = radius;
             centerPair.x+=20;            
             centerPair.y = screenHeight/2;            
-            screenTypeHoriz = true;
+            if(auto_screen_type) screenTypeHoriz = true;
+        }
+
+        if(polygon_radius_override>0){
+            radius = polygon_radius_override;
+            centerPair.x = centerPair.y = (screenHeight>=screenWidth? screenWidth : screenHeight)/2.0f;
         }
 
         polygon.setPointCount(N);

@@ -47,7 +47,9 @@ class BallClass {
         // Can pass the same texture if multiple balls need to have the same texture                
         e = e_global;
         delta_t = global_delta_t;
-        terminal_velocity = ball_terminal_velocity;        
+        terminal_velocity = ball_terminal_velocity;
+        og_terminal_velocity = terminal_velocity;
+        friction_coefficient = ball_friction_coefficient;
         rotation_const = rotationSpeed_ball;
         velocityX = _VelocityX;
         velocityY = _VelocityY; 
@@ -298,6 +300,14 @@ class BallClass {
     void setRotationConst(float rotation_const_new){
         rotation_const = rotation_const_new;
     }
+    // Config-driven overrides (applied after construction so they also win
+    // over hero-specific constructor defaults).
+    void setBallHealth(float h){ health = h; }
+    void setRestitution(float e_){ e = e_; }
+    void setTerminalVelocityConfig(float v){
+        terminal_velocity = v;
+        og_terminal_velocity = v;
+    }
     bool getDeathStat(){return ImDyinChief;}
     float getRadius(){return radius;}
     float getCoordX(){return coordX;}
@@ -349,21 +359,8 @@ class BallClass {
             ballSprite->setPosition({coordX,coordY});//line here temporarily
             window.draw(*ballSprite);
         }
-        //tinker the two conditions below for winning close
-        // else if(!activated && ballname == "superman"){
-        //     if(postDeathIdleFrameCount < postDeathIdleFrames){
-        //         postDeathIdleFrameCount++;
-        //     }
-        //     else
-        //         window.close();            
-        // }
-        else if(total_balls_remaining<=1){
-            if(postDeathIdleFrameCount < postDeathIdleFrames){
-                postDeathIdleFrameCount++;
-            }
-            else
-                window.close();            
-        }        
+        // Win detection / closing is handled by the round runner in main.cpp
+        // so that the configured win condition is actually respected.
         if(drawHealth)
         hb->drawAll(window);
     }
