@@ -1,7 +1,15 @@
 # Build output
 /app
+/build
+/ballfarm
+*.o
+*.d
 
 # Generated clips
 /output*.mp4
 /temp_video.mp4
 /temp_audio.wav
+/Videos
+
+# GUI session state (written by the program at runtime)
+/last_session.txt

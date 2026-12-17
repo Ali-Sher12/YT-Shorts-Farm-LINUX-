@@ -1,31 +1,27 @@
-# ===========================================================================
-# BallFarm configuration
-#
-# Usage:  ./app                 loads config.txt
-#         ./app myconfig.txt    loads a different file
-#
-# Format: key=value
-#   # and // start comments. Blank lines are ignored.
-#   [round Some Name] starts a new round. Each round INHERITS the values of
-#   the round before it, so you only need to write the keys you want to change.
-#
-# After the winner banner is shown the program automatically moves on to the
-# next [round] and replays with that round's settings.
-# ===========================================================================
+# BallFarm presets. Written by the GUI; you may also edit by hand.
+# Every [round ...] block is a preset you can pick in the program.
 
-# ---- Settings below apply to every round that does not override them ------
+[round Last One Standing]
+# --- screen / video
 fps=60
 screen_width=1155
 screen_height=2200
+screen_type_auto=true
+draw_health=true
+record=true
+output_folder=Videos
+output=
+video_crf=18
+video_preset=veryfast
+# --- arena
 polygon_sides=5
-# polygon_radius=-1 means "derive from the screen size"; set a number to override.
 polygon_radius=-1
-# Ball size: `radius=N` sets every ball's radius (diameter = 2*N). Individual
-# ball= lines can still override their own diameter.
-radius=50
-
-# Physics globals (from globals.h)
+polygon_thickness=6
+polygon_color=40,90,255
 rotation_speed_polygon=0.085
+background_scroll=true
+bg_scroll_velocity=20
+# --- physics
 rotation_speed_ball=0.025
 delta_t=0.65
 e_global=3
@@ -35,14 +31,9 @@ gravity_strength=0.3
 friction=false
 friction_coefficient=0.3
 ball_collision=true
-background_scroll=true
-draw_health=true
-
-# screen_type_auto=true picks landscape/portrait from screen dimensions.
-# Set screen_type_horiz=true|false to force it (auto is disabled by doing so).
-screen_type_auto=true
-
-# Hero abilities
+random_start_speed=0
+seed=0
+# --- heroes
 spiderman_slows=true
 slowdown_frames=80
 slowed_terminal_velocity=5
@@ -50,23 +41,28 @@ velocity_regain=10
 superman_rotation_const=0.008
 batarang_rotate_factor=0.25
 web_rotate_factor=0.06
-
-# Animation timing (frames)
-dyin_frames=60
-death_shrink=1.7
-hurt_frames=10
-appearance_frames_super=250
+batarang_size=2
+web_size=1.25
+laser_width=8
+damage_laser=1
+damage_batarang=1
+damage_web=1
+damage_hulk=1
+appearance_frames_super=125
 gap_frames_super=180
-appearance_frames_home=320
+appearance_frames_home=160
 gap_frames_home=250
 appearance_frames_bat=300
 gap_frames_bat=150
 appearance_frames_spider=300
 gap_frames_spider=130
-post_death_idle_frames=100
-bg_scroll_velocity=20
-
-# Sound volumes (0-100)
+# --- animation
+dyin_frames=60
+death_shrink=1.7
+hurt_frames=10
+# --- sound
+music=Audio/song3.ogg
+music_volume=40
 volume_ball_collide=100
 volume_wall_collide=60
 volume_swish=100
@@ -74,88 +70,267 @@ volume_hurt=100
 volume_laser=160
 volume_laser_home=160
 volume_thwok=70
-
-# Winner banner
-winner_display_frames=150
-
-# Output clip for this round (empty = output_<round number>.mp4)
-output=
-
-# Balls:
-#   types=superman,batman        list of hero types used by `balls=N`
-#   balls=3                      spawn 3 balls, cycling through `types`
-#   ball=type:dim:vx:vy:x:y:health:restitution:vmax:rot
-#       type         superman | batman | hulk | spiderman | homelander
-#       dim          diameter in pixels (radius = dim / 2)
-#       vx, vy       initial velocity
-#       x, y         initial position (-1 = auto, near polygon centre)
-#       health       -1 = hero default
-#       restitution  -1 = e_global
-#       vmax         -1 = speed_cap
-#       rot          -1 = hero / global rotation default
-types=superman,homelander
-balls=2
-
-# Music: song1.ogg, song2.ogg, song3.ogg or sheepraider7.ogg
-music=Data/Audio/song3.ogg
-music_volume=40
-
-# Win conditions:
-#   all_die           end when every ball is dead
-#   any_one_dies      end on the first death
-#   one_certain_dies  end when the hero named by win_target dies
-#   only_one_lives    end when exactly one ball is still alive
+# --- win condition
 win_condition=only_one_lives
 win_target=batman
+winner_title=WINNER
+post_death_idle_frames=100
+winner_display_frames=150
+max_round_seconds=120
+# --- balls: type:diameter:vx:vy:x:y:health:restitution:vmax:rot:takesSameDamage:image  (-1 = automatic)
+radius=50
+clear_balls
+ball=superman:100:0:0:-1:-1:-1:-1:-1:-1:0:
+ball=homelander:100:0:0:-1:-1:-1:-1:-1:-1:0:
 
-
-# ===========================================================================
-# Round 1 -- Superman vs Homelander, last one standing (uses the defaults)
-# ===========================================================================
-[round Last One Standing]
-
-
-# ===========================================================================
-# Round 2 -- Hexagon, first death ends it, different song, explicit ball setup.
-# ===========================================================================
 [round First Blood Hexagon]
+# --- screen / video
+fps=60
+screen_width=1155
+screen_height=2200
+screen_type_auto=true
+draw_health=true
+record=true
+output_folder=Videos
+output=
+video_crf=18
+video_preset=veryfast
+# --- arena
 polygon_sides=6
+polygon_radius=-1
+polygon_thickness=6
+polygon_color=40,90,255
 rotation_speed_polygon=-0.06
+background_scroll=true
+bg_scroll_velocity=20
+# --- physics
+rotation_speed_ball=0.025
+delta_t=0.65
+e_global=3
+speed_cap=45
 gravity=false
+gravity_strength=0.3
 friction=true
 friction_coefficient=0.5
-speed_cap=45
-music=Data/Audio/song2.ogg
+ball_collision=true
+random_start_speed=0
+seed=0
+# --- heroes
+spiderman_slows=true
+slowdown_frames=80
+slowed_terminal_velocity=5
+velocity_regain=10
+superman_rotation_const=0.008
+batarang_rotate_factor=0.25
+web_rotate_factor=0.06
+batarang_size=2
+web_size=1.25
+laser_width=8
+damage_laser=1
+damage_batarang=1
+damage_web=1
+damage_hulk=1
+appearance_frames_super=125
+gap_frames_super=180
+appearance_frames_home=160
+gap_frames_home=250
+appearance_frames_bat=300
+gap_frames_bat=150
+appearance_frames_spider=300
+gap_frames_spider=130
+# --- animation
+dyin_frames=60
+death_shrink=1.7
+hurt_frames=10
+# --- sound
+music=Audio/song2.ogg
 music_volume=55
+volume_ball_collide=100
+volume_wall_collide=60
+volume_swish=100
+volume_hurt=100
+volume_laser=160
+volume_laser_home=160
+volume_thwok=70
+# --- win condition
 win_condition=any_one_dies
+win_target=batman
+winner_title=WINNER
+post_death_idle_frames=100
+winner_display_frames=150
+max_round_seconds=120
+# --- balls: type:diameter:vx:vy:x:y:health:restitution:vmax:rot:takesSameDamage:image  (-1 = automatic)
+radius=50
 clear_balls
-ball=batman:120:40:-30:-1:-1:12
-ball=spiderman:110:-50:20:-1:-1
-ball=hulk:140:0:0:-1:-1:20:4:22
+ball=batman:120:40:-30:-1:-1:12:-1:-1:-1:0:
+ball=spiderman:110:-50:20:-1:-1:-1:-1:-1:-1:0:
+ball=hulk:140:0:0:-1:-1:20:4:22:-1:0:
 
-
-# ===========================================================================
-# Round 3 -- Kill Batman specifically to win. Inherits round 2's hexagon.
-# ===========================================================================
 [round Hunt Batman]
+# --- screen / video
+fps=60
+screen_width=1155
+screen_height=2200
+screen_type_auto=true
+draw_health=true
+record=true
+output_folder=Videos
+output=
+video_crf=18
+video_preset=veryfast
+# --- arena
+polygon_sides=6
+polygon_radius=-1
+polygon_thickness=6
+polygon_color=40,90,255
+rotation_speed_polygon=-0.06
+background_scroll=true
+bg_scroll_velocity=20
+# --- physics
+rotation_speed_ball=0.025
+delta_t=0.65
+e_global=3
+speed_cap=45
+gravity=false
+gravity_strength=0.3
+friction=true
+friction_coefficient=0.5
+ball_collision=false
+random_start_speed=0
+seed=0
+# --- heroes
+spiderman_slows=true
+slowdown_frames=80
+slowed_terminal_velocity=5
+velocity_regain=10
+superman_rotation_const=0.008
+batarang_rotate_factor=0.25
+web_rotate_factor=0.06
+batarang_size=2
+web_size=1.25
+laser_width=8
+damage_laser=1
+damage_batarang=1
+damage_web=1
+damage_hulk=1
+appearance_frames_super=125
+gap_frames_super=180
+appearance_frames_home=160
+gap_frames_home=250
+appearance_frames_bat=300
+gap_frames_bat=150
+appearance_frames_spider=300
+gap_frames_spider=130
+# --- animation
+dyin_frames=60
+death_shrink=1.7
+hurt_frames=10
+# --- sound
+music=Audio/sheepraider7.ogg
+music_volume=55
+volume_ball_collide=100
+volume_wall_collide=60
+volume_swish=100
+volume_hurt=100
+volume_laser=160
+volume_laser_home=160
+volume_thwok=70
+# --- win condition
 win_condition=one_certain_dies
 win_target=batman
-music=Data/Audio/sheepraider7.ogg
-ball_collision=false
+winner_title=WINNER
+post_death_idle_frames=100
+winner_display_frames=150
+max_round_seconds=120
+# --- balls: type:diameter:vx:vy:x:y:health:restitution:vmax:rot:takesSameDamage:image  (-1 = automatic)
+radius=50
+clear_balls
+ball=batman:120:40:-30:-1:-1:12:-1:-1:-1:0:
+ball=spiderman:110:-50:20:-1:-1:-1:-1:-1:-1:0:
+ball=hulk:140:0:0:-1:-1:20:4:22:-1:0:
 
-
-# ===========================================================================
-# Round 4 -- Four balls, everybody dies, friction and tighter speed cap.
-# ===========================================================================
 [round Total War]
+# --- screen / video
+fps=60
+screen_width=1155
+screen_height=2200
+screen_type_auto=true
+draw_health=true
+record=true
+output_folder=Videos
+output=
+video_crf=18
+video_preset=veryfast
+# --- arena
 polygon_sides=8
-ball_collision=true
-friction=true
+polygon_radius=-1
+polygon_thickness=6
+polygon_color=40,90,255
+rotation_speed_polygon=-0.06
+background_scroll=true
+bg_scroll_velocity=20
+# --- physics
+rotation_speed_ball=0.025
+delta_t=0.65
+e_global=3
 speed_cap=25
 gravity=true
+gravity_strength=0.3
+friction=true
+friction_coefficient=0.5
+ball_collision=true
+random_start_speed=0
+seed=0
+# --- heroes
+spiderman_slows=true
+slowdown_frames=80
+slowed_terminal_velocity=5
+velocity_regain=10
+superman_rotation_const=0.008
+batarang_rotate_factor=0.25
+web_rotate_factor=0.06
+batarang_size=2
+web_size=1.25
+laser_width=8
+damage_laser=1
+damage_batarang=1
+damage_web=1
+damage_hulk=1
+appearance_frames_super=125
+gap_frames_super=180
+appearance_frames_home=160
+gap_frames_home=250
+appearance_frames_bat=300
+gap_frames_bat=150
+appearance_frames_spider=300
+gap_frames_spider=130
+# --- animation
+dyin_frames=60
+death_shrink=1.7
+hurt_frames=10
+# --- sound
+music=Audio/song1.ogg
+music_volume=55
+volume_ball_collide=100
+volume_wall_collide=60
+volume_swish=100
+volume_hurt=100
+volume_laser=160
+volume_laser_home=160
+volume_thwok=70
+# --- win condition
 win_condition=all_die
+win_target=batman
+winner_title=WINNER
+post_death_idle_frames=100
 winner_display_frames=220
+max_round_seconds=120
+# --- balls: type:diameter:vx:vy:x:y:health:restitution:vmax:rot:takesSameDamage:image  (-1 = automatic)
+radius=50
 clear_balls
-types=batman,superman,hulk,spiderman,homelander
-balls=5
-music=Data/Audio/song1.ogg
+ball=batman:100:0:0:-1:-1:-1:-1:-1:-1:0:
+ball=superman:100:0:0:-1:-1:-1:-1:-1:-1:0:
+ball=hulk:100:0:0:-1:-1:-1:-1:-1:-1:0:
+ball=spiderman:100:0:0:-1:-1:-1:-1:-1:-1:0:
+ball=homelander:100:0:0:-1:-1:-1:-1:-1:-1:0:
+

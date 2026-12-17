@@ -1,18 +1,12 @@
 #pragma once
 // ---------------------------------------------------------------------------
-// config.h -- data driven setup for BallFarm
+// config.h -- all the settings of ONE round, plus reading/writing config files.
 //
-// A config file is a simple, human editable list of key=value lines.
-// Lines beginning with '#' or '//' are comments.  Blank lines are ignored.
-//
-//   [round Optional Name]     starts a new round.  A round inherits every
-//                             value from the previous round, so you only have
-//                             to write the keys you want to change.
-//   key=value                 sets a value on the current round
-//
-// See config.txt for a fully commented example with every supported key.
+// File format (unchanged from the old version, so old config.txt files load):
+//   key=value          sets a value
+//   [round Some Name]  starts a new round ("preset"); inherits the previous one
+//   # or //            comment
 // ---------------------------------------------------------------------------
-
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -21,102 +15,124 @@
 #include <string>
 #include <vector>
 
-#include "globals.h"
+#include "heroes.h"
 
 enum class WinCondition {
-    AllDie,          // round ends when no balls are alive
+    AllDie,          // round ends when no balls are alive (draw)
     AnyOneDies,      // round ends on the first death
-    OneCertainDies,  // round ends when a specific hero dies (win_target)
+    OneCertainDies,  // round ends when the hero named by winTarget dies
     OnlyOneLives     // round ends when exactly one ball is alive
 };
 
+// One ball in the arena. A value of -1 means "automatic / hero default".
 struct BallSpec {
-    std::string type = "superman";  // batman | superman | hulk | spiderman | homelander
-    float dim = 100.f;              // ball diameter (radius = dim/2)
-    float vx = 0.f;                 // initial velocity X
-    float vy = 0.f;                 // initial velocity Y
-    float x = -1.f;                 // initial position X (-1 = auto: polygon centre)
-    float y = -1.f;                 // initial position Y (-1 = auto: polygon centre)
-    float health = -1.f;            // -1 = the hero's default health
-    float restitution = -1.f;       // -1 = global e_global
-    float vmax = -1.f;              // -1 = global ball_terminal_velocity
-    float rotConst = -1.f;          // -1 = global rotationSpeed_ball (or hero default)
+    std::string type = "superman";
+    float dim = 100.f;        // diameter in pixels
+    float vx = 0.f, vy = 0.f; // starting velocity
+    float x = -1.f, y = -1.f; // starting position in pixels (-1 = auto)
+    float health = -1.f;      // -1 = hero default
+    float restitution = -1.f; // -1 = global bounciness (+ hero bonus)
+    float vmax = -1.f;        // -1 = global speed cap (x hero scale)
+    float rotConst = -1.f;    // -1 = default roll speed
+    bool takesSameDamage = false; // hurt by attacks of the SAME hero type?
+    std::string image;        // custom ball picture ("" = the hero's own), relative to Data/
 };
 
 struct RoundConfig {
     std::string name = "Round";
 
-    // Globals exposed from globals.h ---------------------------------------
+    // ---- Screen / video ----------------------------------------------------
     int fps = 60;
     int screenWidth = 1155;
     int screenHeight = 2200;
+    bool autoScreenType = true;   // pick portrait/landscape from the size
+    bool screenTypeHoriz = false; // used only when autoScreenType == false
+    bool drawHealth = true;
+
+    // ---- Arena -------------------------------------------------------------
     int polygonSides = 5;
-    float polygonRadius = -1.f;      // -1 = derived from screen dimensions
+    float polygonRadius = -1.f;   // -1 = fit to the screen
+    float polygonThickness = 6.f;
+    int polygonColor[3] = {40, 90, 255};
     float rotationSpeedPolygon = 0.085f;
+    bool backgroundScroll = true;
+    float bgScrollVelocity = 20.f;
+
+    // ---- Physics -----------------------------------------------------------
     float rotationSpeedBall = 0.025f;
     float deltaT = 0.65f;
-    float e = 3.f;
-    float batarangRotateFactor = 0.25f;
+    float e = 3.f;                // bounciness (1 = elastic, >1 gains energy)
     float ballTerminalVelocity = 30.f;
-    float gravityStrength = 0.3f;
     bool gravity = true;
+    float gravityStrength = 0.3f;
     bool friction = false;
     float frictionCoefficient = 0.3f;
     bool ballCollision = true;
-    bool backgroundScroll = true;
-    bool screenTypeHoriz = true;
-    bool autoScreenType = true;
-    bool drawHealth = true;
+    float randomStartSpeed = 0.f; // >0: balls with zero start speed get a random push
+    int seed = 0;                 // 0 = different every time
+
+    // ---- Heroes ------------------------------------------------------------
     bool spidermanSlows = true;
     float slowdownFrames = 80.f;
     float slowedTerminalVelocity = 5.f;
     float velocityRegain = 10.f;
     float supermanRotationConst = 0.008f;
-    float bgScrollVelocity = 20.f;
-    int dyinFrames = 60;
+    float batarangRotateFactor = 0.25f;
     float webRotateFactor = 0.06f;
-    float deathShrink = 1.7f;
-    int hurtFrames = 10;
+    float batarangSize = 2.0f;    // x ball radius
+    float webSize = 1.25f;        // x ball radius
+    float laserWidth = 8.f;
+    float damageLaser = 1.f, damageBatarang = 1.f, damageWeb = 1.f, damageHulk = 1.f;
     int appearanceFramesSuper = 250, gapFramesSuper = 180;
     int appearanceFramesHome = 320, gapFramesHome = 250;
     int appearanceFramesBat = 300, gapFramesBat = 150;
     int appearanceFramesSpider = 300, gapFramesSpider = 130;
-    int postDeathIdleFrames = 100;
 
-    // Sound volumes --------------------------------------------------------
+    // ---- Animation ---------------------------------------------------------
+    int dyinFrames = 60;
+    float deathShrink = 1.7f;
+    int hurtFrames = 10;
+
+    // ---- Sound -------------------------------------------------------------
     float volBallCollide = 100.f, volWallCollide = 60.f, volSwish = 100.f;
     float volHurt = 100.f, volLaser = 160.f, volLaserHome = 160.f, volThwok = 70.f;
-
-    // Balls ----------------------------------------------------------------
-    std::vector<std::string> types;  // used by `balls=N` auto generation
-    std::vector<BallSpec> balls;     // explicit `ball=` entries
-    float defaultDim = 100.f;        // diameter used when a ball omits `dim`
-
-    // Music + win condition ------------------------------------------------
-    std::string music = "Data/Audio/song3.ogg";
+    std::string music = "Audio/song3.ogg";   // relative to the Data folder, "" = none
     float musicVolume = 40.f;
-    std::string outputFile;             // empty = output_<round>.mp4
+
+    // ---- Balls -------------------------------------------------------------
+    std::vector<std::string> types;   // helper for `balls=N`
+    std::vector<BallSpec> balls;
+    float defaultDim = 100.f;         // diameter given to newly generated balls
+
+    // ---- Win condition / banner -------------------------------------------
     WinCondition winCondition = WinCondition::OnlyOneLives;
-    std::string winTarget;             // hero name for OneCertainDies
-    int winnerDisplayFrames = 150;     // frames the winner banner is shown
+    std::string winTarget;
+    std::string winnerTitle = "WINNER";
+    int postDeathIdleFrames = 100;    // wait this long after the result before the banner
+    int winnerDisplayFrames = 150;    // how long the banner stays
+    float maxRoundSeconds = 120.f;    // safety net (0 = unlimited)
+
+    // ---- Recording ---------------------------------------------------------
+    bool record = true;
+    std::string outputFolder = "Videos"; // finished videos go here
+    std::string outputFile;           // "" = automatic numbering: 1.mp4, 2.mp4, ...
+    int videoCrf = 18;                // 0 = lossless ... 51 = tiny file
+    std::string videoPreset = "veryfast";
 };
 
 namespace cfgdetail {
 
 inline std::string trim(const std::string& s) {
     const char* ws = " \t\r\n";
-    std::size_t a = s.find_first_not_of(ws);
+    size_t a = s.find_first_not_of(ws);
     if (a == std::string::npos) return "";
-    std::size_t b = s.find_last_not_of(ws);
+    size_t b = s.find_last_not_of(ws);
     return s.substr(a, b - a + 1);
 }
-
 inline std::string lower(std::string s) {
-    std::transform(s.begin(), s.end(), s.begin(),
-                   [](unsigned char c) { return (char)std::tolower(c); });
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char)std::tolower(c); });
     return s;
 }
-
 inline std::vector<std::string> split(const std::string& s, char delim) {
     std::vector<std::string> out;
     std::stringstream ss(s);
@@ -124,99 +140,122 @@ inline std::vector<std::string> split(const std::string& s, char delim) {
     while (std::getline(ss, item, delim)) out.push_back(item);
     return out;
 }
-
 inline bool toBool(const std::string& s) {
     std::string v = lower(trim(s));
     return v == "1" || v == "true" || v == "yes" || v == "on" || v == "y";
 }
-
-inline float toFloat(const std::string& s, float fallback) {
-    try {
-        return std::stof(trim(s));
-    } catch (...) {
-        return fallback;
-    }
+inline float toFloat(const std::string& s, float fb) {
+    try { return std::stof(trim(s)); } catch (...) { return fb; }
+}
+inline int toInt(const std::string& s, int fb) {
+    try { return std::stoi(trim(s)); } catch (...) { return fb; }
+}
+inline std::string num(float v) {          // 0.085 -> "0.085", 3 -> "3"
+    std::ostringstream o;
+    o << v;
+    return o.str();
 }
 
-inline int toInt(const std::string& s, int fallback) {
-    try {
-        return std::stoi(trim(s));
-    } catch (...) {
-        return fallback;
-    }
-}
-
-// Parse "type[:dim[:vx[:vy[:x[:y[:health[:restitution[:vmax[:rot]]]]]]]]]"
+// "type[:dim[:vx[:vy[:x[:y[:health[:restitution[:vmax[:rot]]]]]]]]]"
 inline BallSpec parseBallSpec(const std::string& value, float defaultDim) {
-    BallSpec spec;
-    spec.dim = defaultDim;
+    BallSpec s;
+    s.dim = defaultDim;
     std::vector<std::string> f = split(value, ':');
-    if (!f.empty()) spec.type = lower(trim(f[0]));
-    if (f.size() > 1 && !trim(f[1]).empty()) spec.dim = toFloat(f[1], spec.dim);
-    if (f.size() > 2 && !trim(f[2]).empty()) spec.vx = toFloat(f[2], spec.vx);
-    if (f.size() > 3 && !trim(f[3]).empty()) spec.vy = toFloat(f[3], spec.vy);
-    if (f.size() > 4 && !trim(f[4]).empty()) spec.x = toFloat(f[4], spec.x);
-    if (f.size() > 5 && !trim(f[5]).empty()) spec.y = toFloat(f[5], spec.y);
-    if (f.size() > 6 && !trim(f[6]).empty()) spec.health = toFloat(f[6], spec.health);
-    if (f.size() > 7 && !trim(f[7]).empty()) spec.restitution = toFloat(f[7], spec.restitution);
-    if (f.size() > 8 && !trim(f[8]).empty()) spec.vmax = toFloat(f[8], spec.vmax);
-    if (f.size() > 9 && !trim(f[9]).empty()) spec.rotConst = toFloat(f[9], spec.rotConst);
-    return spec;
+    auto has = [&](size_t i) { return f.size() > i && !trim(f[i]).empty(); };
+    if (!f.empty()) s.type = lower(trim(f[0]));
+    if (has(1)) s.dim = toFloat(f[1], s.dim);
+    if (has(2)) s.vx = toFloat(f[2], s.vx);
+    if (has(3)) s.vy = toFloat(f[3], s.vy);
+    if (has(4)) s.x = toFloat(f[4], s.x);
+    if (has(5)) s.y = toFloat(f[5], s.y);
+    if (has(6)) s.health = toFloat(f[6], s.health);
+    if (has(7)) s.restitution = toFloat(f[7], s.restitution);
+    if (has(8)) s.vmax = toFloat(f[8], s.vmax);
+    if (has(9)) s.rotConst = toFloat(f[9], s.rotConst);
+    if (has(10)) s.takesSameDamage = toBool(f[10]);
+    if (has(11)) s.image = trim(f[11]);
+    return s;
 }
 
 }  // namespace cfgdetail
 
-// Apply a single key=value pair to a round configuration.
+// Create one ball per entry in `types`-cycle (used by `balls=N` and the GUI).
+inline void generateBalls(RoundConfig& c, int n, const std::vector<std::string>& types) {
+    c.balls.clear();
+    for (int i = 0; i < n; ++i) {
+        BallSpec b;
+        b.dim = c.defaultDim;
+        if (!types.empty()) b.type = types[i % types.size()];
+        c.balls.push_back(b);
+    }
+}
+
+// Apply a single key=value pair. Returns false for unknown keys.
 inline bool applyKeyValue(RoundConfig& c, const std::string& keyRaw, const std::string& value) {
     using namespace cfgdetail;
-    std::string k = lower(trim(keyRaw));
+    const std::string k = lower(trim(keyRaw));
+
+#define F(name, member) else if (k == name) c.member = toFloat(value, c.member)
+#define I(name, member) else if (k == name) c.member = toInt(value, c.member)
+#define B(name, member) else if (k == name) c.member = toBool(value)
 
     if (k == "name" || k == "round_name") c.name = trim(value);
-    else if (k == "fps") c.fps = toInt(value, c.fps);
-    else if (k == "screen_width" || k == "width") c.screenWidth = toInt(value, c.screenWidth);
-    else if (k == "screen_height" || k == "height") c.screenHeight = toInt(value, c.screenHeight);
-    else if (k == "polygon_sides" || k == "sides") c.polygonSides = toInt(value, c.polygonSides);
-    else if (k == "rotation_speed_polygon" || k == "polygon_rotation") c.rotationSpeedPolygon = toFloat(value, c.rotationSpeedPolygon);
-    else if (k == "rotation_speed_ball" || k == "ball_rotation") c.rotationSpeedBall = toFloat(value, c.rotationSpeedBall);
-    else if (k == "delta_t") c.deltaT = toFloat(value, c.deltaT);
-    else if (k == "e_global" || k == "restitution") c.e = toFloat(value, c.e);
-    else if (k == "batarang_rotate_factor") c.batarangRotateFactor = toFloat(value, c.batarangRotateFactor);
-    else if (k == "ball_terminal_velocity" || k == "speed_cap") c.ballTerminalVelocity = toFloat(value, c.ballTerminalVelocity);
-    else if (k == "gravity_strength") c.gravityStrength = toFloat(value, c.gravityStrength);
-    else if (k == "gravity" || k == "gravity_true") c.gravity = toBool(value);
-    else if (k == "friction" || k == "friction_enabled") c.friction = toBool(value);
-    else if (k == "friction_coefficient") c.frictionCoefficient = toFloat(value, c.frictionCoefficient);
-    else if (k == "ball_to_ball_collision" || k == "ball_collision") c.ballCollision = toBool(value);
-    else if (k == "background_scroll" || k == "backgroundScroll") c.backgroundScroll = toBool(value);
+    I("fps", fps);
+    I("screen_width", screenWidth);  I("width", screenWidth);
+    I("screen_height", screenHeight); I("height", screenHeight);
+    I("polygon_sides", polygonSides); I("sides", polygonSides);
+    F("polygon_radius", polygonRadius);
+    F("polygon_thickness", polygonThickness);
+    F("rotation_speed_polygon", rotationSpeedPolygon); F("polygon_rotation", rotationSpeedPolygon);
+    F("rotation_speed_ball", rotationSpeedBall); F("ball_rotation", rotationSpeedBall);
+    F("delta_t", deltaT);
+    F("e_global", e); F("restitution", e);
+    F("batarang_rotate_factor", batarangRotateFactor);
+    F("ball_terminal_velocity", ballTerminalVelocity); F("speed_cap", ballTerminalVelocity);
+    F("gravity_strength", gravityStrength);
+    B("gravity", gravity); B("gravity_true", gravity);
+    B("friction", friction); B("friction_enabled", friction);
+    F("friction_coefficient", frictionCoefficient);
+    B("ball_to_ball_collision", ballCollision); B("ball_collision", ballCollision);
+    B("background_scroll", backgroundScroll);
+    B("screen_type_auto", autoScreenType);
+    B("draw_health", drawHealth);
+    B("spiderman_slows", spidermanSlows);
+    F("slowdown_frames", slowdownFrames);
+    F("slowed_terminal_velocity", slowedTerminalVelocity);
+    F("velocity_regain", velocityRegain);
+    F("superman_rotation_const", supermanRotationConst);
+    F("bg_scroll_velocity", bgScrollVelocity);
+    I("dyin_frames", dyinFrames);
+    F("web_rotate_factor", webRotateFactor);
+    F("death_shrink", deathShrink); F("dimension_reduction_death_anim", deathShrink);
+    I("hurt_frames", hurtFrames);
+    I("appearance_frames_super", appearanceFramesSuper); I("gap_frames_super", gapFramesSuper);
+    I("appearance_frames_home", appearanceFramesHome);   I("gap_frames_home", gapFramesHome);
+    I("appearance_frames_bat", appearanceFramesBat);     I("gap_frames_bat", gapFramesBat);
+    I("appearance_frames_spider", appearanceFramesSpider); I("gap_frames_spider", gapFramesSpider);
+    I("post_death_idle_frames", postDeathIdleFrames);
+    F("volume_ball_collide", volBallCollide); F("volume_wall_collide", volWallCollide);
+    F("volume_swish", volSwish); F("volume_hurt", volHurt);
+    F("volume_laser", volLaser); F("volume_laser_home", volLaserHome); F("volume_thwok", volThwok);
+    F("music_volume", musicVolume);
+    I("winner_display_frames", winnerDisplayFrames);
+    F("batarang_size", batarangSize); F("web_size", webSize);
+    F("laser_width", laserWidth);
+    F("damage_laser", damageLaser); F("damage_batarang", damageBatarang);
+    F("damage_web", damageWeb); F("damage_hulk", damageHulk);
+    F("random_start_speed", randomStartSpeed);
+    I("seed", seed);
+    F("max_round_seconds", maxRoundSeconds);
+    B("record", record);
+    I("video_crf", videoCrf);
     else if (k == "screen_type_horiz") { c.screenTypeHoriz = toBool(value); c.autoScreenType = false; }
-    else if (k == "screen_type_auto") c.autoScreenType = toBool(value);
-    else if (k == "draw_health") c.drawHealth = toBool(value);
-    else if (k == "spiderman_slows") c.spidermanSlows = toBool(value);
-    else if (k == "slowdown_frames") c.slowdownFrames = toFloat(value, c.slowdownFrames);
-    else if (k == "slowed_terminal_velocity") c.slowedTerminalVelocity = toFloat(value, c.slowedTerminalVelocity);
-    else if (k == "velocity_regain") c.velocityRegain = toFloat(value, c.velocityRegain);
-    else if (k == "superman_rotation_const") c.supermanRotationConst = toFloat(value, c.supermanRotationConst);
-    else if (k == "bg_scroll_velocity") c.bgScrollVelocity = toFloat(value, c.bgScrollVelocity);
-    else if (k == "dyin_frames") c.dyinFrames = toInt(value, c.dyinFrames);
-    else if (k == "web_rotate_factor") c.webRotateFactor = toFloat(value, c.webRotateFactor);
-    else if (k == "death_shrink" || k == "dimension_reduction_death_anim") c.deathShrink = toFloat(value, c.deathShrink);
-    else if (k == "hurt_frames") c.hurtFrames = toInt(value, c.hurtFrames);
-    else if (k == "appearance_frames_super") c.appearanceFramesSuper = toInt(value, c.appearanceFramesSuper);
-    else if (k == "gap_frames_super") c.gapFramesSuper = toInt(value, c.gapFramesSuper);
-    else if (k == "appearance_frames_home") c.appearanceFramesHome = toInt(value, c.appearanceFramesHome);
-    else if (k == "gap_frames_home") c.gapFramesHome = toInt(value, c.gapFramesHome);
-    else if (k == "appearance_frames_bat") c.appearanceFramesBat = toInt(value, c.appearanceFramesBat);
-    else if (k == "gap_frames_bat") c.gapFramesBat = toInt(value, c.gapFramesBat);
-    else if (k == "appearance_frames_spider") c.appearanceFramesSpider = toInt(value, c.appearanceFramesSpider);
-    else if (k == "gap_frames_spider") c.gapFramesSpider = toInt(value, c.gapFramesSpider);
-    else if (k == "post_death_idle_frames") c.postDeathIdleFrames = toInt(value, c.postDeathIdleFrames);
-    else if (k == "volume_ball_collide") c.volBallCollide = toFloat(value, c.volBallCollide);
-    else if (k == "volume_wall_collide") c.volWallCollide = toFloat(value, c.volWallCollide);
-    else if (k == "volume_swish") c.volSwish = toFloat(value, c.volSwish);
-    else if (k == "volume_hurt") c.volHurt = toFloat(value, c.volHurt);
-    else if (k == "volume_laser") c.volLaser = toFloat(value, c.volLaser);
-    else if (k == "volume_laser_home") c.volLaserHome = toFloat(value, c.volLaserHome);
-    else if (k == "volume_thwok") c.volThwok = toFloat(value, c.volThwok);
+    else if (k == "winner_frames") c.winnerDisplayFrames = toInt(value, c.winnerDisplayFrames);
+    else if (k == "polygon_color") {
+        std::vector<std::string> p = split(value, ',');
+        for (size_t i = 0; i < 3 && i < p.size(); ++i)
+            c.polygonColor[i] = std::clamp(toInt(p[i], c.polygonColor[i]), 0, 255);
+    }
     else if (k == "types") {
         c.types.clear();
         for (const std::string& t : split(value, ',')) {
@@ -224,25 +263,20 @@ inline bool applyKeyValue(RoundConfig& c, const std::string& keyRaw, const std::
             if (!tt.empty()) c.types.push_back(tt);
         }
     }
-    else if (k == "balls" || k == "ball_count") {
-        // Auto-generate `N` balls, cycling through `types`.
-        int n = toInt(value, 0);
-        c.balls.clear();
-        for (int i = 0; i < n; ++i) {
-            BallSpec b;
-            b.dim = c.defaultDim;
-            if (!c.types.empty()) b.type = c.types[i % c.types.size()];
-            c.balls.push_back(b);
-        }
-    }
+    else if (k == "balls" || k == "ball_count") generateBalls(c, toInt(value, 0), c.types);
     else if (k == "ball" || k == "ball_add") c.balls.push_back(parseBallSpec(value, c.defaultDim));
     else if (k == "radius" || k == "ball_radius") c.defaultDim = toFloat(value, c.defaultDim / 2.f) * 2.f;
     else if (k == "ball_dimension") c.defaultDim = toFloat(value, c.defaultDim);
-    else if (k == "polygon_radius") c.polygonRadius = toFloat(value, c.polygonRadius);
     else if (k == "clear_balls") { c.balls.clear(); c.types.clear(); }
-    else if (k == "music" || k == "song") c.music = trim(value);
-    else if (k == "music_volume") c.musicVolume = toFloat(value, c.musicVolume);
+    else if (k == "music" || k == "song") {
+        c.music = trim(value);
+        // Old files wrote "Data/Audio/song3.ogg"; paths are now relative to Data.
+        if (c.music.rfind("Data/", 0) == 0) c.music = c.music.substr(5);
+    }
     else if (k == "output" || k == "output_file") c.outputFile = trim(value);
+    else if (k == "output_folder") c.outputFolder = trim(value);
+    else if (k == "video_preset") c.videoPreset = trim(value);
+    else if (k == "winner_title") c.winnerTitle = trim(value);
     else if (k == "win_condition" || k == "win") {
         std::string w = lower(trim(value));
         if (w == "all_die" || w == "all_dead" || w == "all") c.winCondition = WinCondition::AllDie;
@@ -252,27 +286,35 @@ inline bool applyKeyValue(RoundConfig& c, const std::string& keyRaw, const std::
         else std::cerr << "config: unknown win_condition '" << value << "'\n";
     }
     else if (k == "win_target" || k == "target") c.winTarget = lower(trim(value));
-    else if (k == "winner_display_frames" || k == "winner_frames") c.winnerDisplayFrames = toInt(value, c.winnerDisplayFrames);
     else {
         std::cerr << "config: unknown key '" << keyRaw << "' (ignored)\n";
         return false;
     }
+#undef F
+#undef I
+#undef B
     return true;
 }
 
-// Load all rounds from a file. If the file does not exist, or contains no
-// [round] sections, a single round built from the global defaults is returned.
-inline std::vector<RoundConfig> loadConfig(const std::string& path) {
+inline void sanitize(RoundConfig& c) {
+    c.fps = std::clamp(c.fps, 1, 240);
+    c.screenWidth = std::clamp(c.screenWidth, 200, 8192);
+    c.screenHeight = std::clamp(c.screenHeight, 200, 8192);
+    c.polygonSides = std::clamp(c.polygonSides, 3, 32);
+    if (c.deltaT <= 0.f) c.deltaT = 0.65f;
+    for (BallSpec& b : c.balls)
+        if (b.dim < 4.f) b.dim = 4.f;
+}
+
+// Read every round of a file. Missing file => a single default round.
+inline std::vector<RoundConfig> loadConfig(const std::string& path, bool* opened = nullptr) {
     std::vector<RoundConfig> rounds;
-    RoundConfig base;
-    RoundConfig current;
+    RoundConfig base, current;
     bool inRound = false;
-    bool haveRound = false;
 
     std::ifstream in(path);
+    if (opened) *opened = (bool)in;
     if (!in) {
-        std::cerr << "config: could not open '" << path
-                  << "', using built-in defaults.\n";
         rounds.push_back(base);
         return rounds;
     }
@@ -280,91 +322,130 @@ inline std::vector<RoundConfig> loadConfig(const std::string& path) {
     std::string line;
     while (std::getline(in, line)) {
         std::string t = cfgdetail::trim(line);
-        if (t.empty()) continue;
-        if (t[0] == '#' || (t.size() > 1 && t[0] == '/' && t[1] == '/')) continue;
+        if (t.empty() || t[0] == '#' || (t.size() > 1 && t[0] == '/' && t[1] == '/')) continue;
 
         if (t[0] == '[' && t.back() == ']') {
             if (inRound) {
                 rounds.push_back(current);
-                current = rounds.back();  // next round inherits this one
+                current = rounds.back();   // next round inherits this one
             } else {
-                current = base;           // first round inherits the defaults
+                current = base;
             }
             inRound = true;
-            haveRound = true;
             std::string label = cfgdetail::trim(t.substr(1, t.size() - 2));
+            if (label.rfind("round", 0) == 0) label = cfgdetail::trim(label.substr(5));
             if (!label.empty()) current.name = label;
             continue;
         }
-
-        // A bare key (no '=') is treated as a flag, e.g. `clear_balls`.
-        std::size_t eq = t.find('=');
+        size_t eq = t.find('=');
         std::string key = (eq == std::string::npos) ? t : cfgdetail::trim(t.substr(0, eq));
         std::string val = (eq == std::string::npos) ? "" : cfgdetail::trim(t.substr(eq + 1));
         if (key.empty()) continue;
-
         applyKeyValue(current, key, val);
-        if (!inRound) applyKeyValue(base, key, val);  // top-of-file defaults
+        if (!inRound) applyKeyValue(base, key, val);
     }
-
     if (inRound) rounds.push_back(current);
-    if (!haveRound) rounds.push_back(base);
+    else rounds.push_back(base);
 
-    // Guard: a round with zero balls would close immediately. Give it one.
     for (RoundConfig& r : rounds) {
-        if (r.balls.empty()) {
-            BallSpec b;
-            b.dim = r.defaultDim;
-            if (!r.types.empty()) b.type = r.types[0];
-            r.balls.push_back(b);
+        if (r.balls.empty()) {      // an empty arena would end instantly
+            std::vector<std::string> t = r.types.empty() ? std::vector<std::string>{"superman", "homelander"} : r.types;
+            generateBalls(r, 2, t);
         }
+        sanitize(r);
     }
     return rounds;
 }
 
-// Push a RoundConfig's values into the globals in globals.h. This must run
-// before any BallClass / N_Sided_Polygon_Boundary object is constructed because
-// several of those values are read in constructors.
-inline void applyConfig(const RoundConfig& c) {
-    FPS = c.fps;
-    screenWidth = c.screenWidth;
-    screenHeight = c.screenHeight;
-    PolygonSides = c.polygonSides;
-    polygon_radius_override = c.polygonRadius;
-    total_balls = (int)c.balls.size();
-    rotationSpeed_Polygon = c.rotationSpeedPolygon;
-    rotationSpeed_ball = c.rotationSpeedBall;
-    global_delta_t = c.deltaT;
-    e_global = c.e;
-    batarang_rotate_factor = c.batarangRotateFactor;
-    ball_terminal_velocity = c.ballTerminalVelocity;
-    gravity_strength = c.gravityStrength;
-    gravity_true = c.gravity;
-    friction_enabled = c.friction;
-    ball_friction_coefficient = c.frictionCoefficient;
-    ball_to_ball_collision = c.ballCollision;
-    backgroundScroll = c.backgroundScroll;
-    screenTypeHoriz = c.screenTypeHoriz;
-    auto_screen_type = c.autoScreenType;
-    drawHealth = c.drawHealth;
-    spiderman_slows = c.spidermanSlows;
-    slowdownFrames = c.slowdownFrames;
-    slowed_terminal_velocity = c.slowedTerminalVelocity;
-    velocity_regain = c.velocityRegain;
-    superman_rotation_const = c.supermanRotationConst;
-    BGscrollVelocity = c.bgScrollVelocity;
-    dyin_frames = c.dyinFrames;
-    web_rotate_factor = c.webRotateFactor;
-    dimention_reduction_death_anim = c.deathShrink;
-    hurt_frames = c.hurtFrames;
-    appearanceFrames_super = c.appearanceFramesSuper;
-    gapFrames_super = c.gapFramesSuper;
-    appearanceFrames_home = c.appearanceFramesHome;
-    gapFrames_home = c.gapFramesHome;
-    appearanceFrames_bat = c.appearanceFramesBat;
-    gapFrames_bat = c.gapFramesBat;
-    appearanceFrames_spider = c.appearanceFramesSpider;
-    gapFrames_spider = c.gapFramesSpider;
-    postDeathIdleFrames = c.postDeathIdleFrames;
-    total_balls_remaining = total_balls;
+// Turn one round into text (every value written out, so no inheritance needed).
+inline std::string roundToText(const RoundConfig& c) {
+    using cfgdetail::num;
+    std::ostringstream o;
+    auto b = [](bool v) { return v ? "true" : "false"; };
+    const char* wc[] = {"all_die", "any_one_dies", "one_certain_dies", "only_one_lives"};
+
+    o << "[round " << c.name << "]\n";
+    o << "# --- screen / video\n";
+    o << "fps=" << c.fps << "\nscreen_width=" << c.screenWidth << "\nscreen_height=" << c.screenHeight << "\n";
+    if (c.autoScreenType) o << "screen_type_auto=true\n";
+    else o << "screen_type_horiz=" << b(c.screenTypeHoriz) << "\n";
+    o << "draw_health=" << b(c.drawHealth) << "\n";
+    o << "record=" << b(c.record) << "\noutput_folder=" << c.outputFolder << "\noutput=" << c.outputFile << "\n";
+    o << "video_crf=" << c.videoCrf << "\nvideo_preset=" << c.videoPreset << "\n";
+    o << "# --- arena\n";
+    o << "polygon_sides=" << c.polygonSides << "\npolygon_radius=" << num(c.polygonRadius)
+      << "\npolygon_thickness=" << num(c.polygonThickness)
+      << "\npolygon_color=" << c.polygonColor[0] << "," << c.polygonColor[1] << "," << c.polygonColor[2]
+      << "\nrotation_speed_polygon=" << num(c.rotationSpeedPolygon)
+      << "\nbackground_scroll=" << b(c.backgroundScroll) << "\nbg_scroll_velocity=" << num(c.bgScrollVelocity) << "\n";
+    o << "# --- physics\n";
+    o << "rotation_speed_ball=" << num(c.rotationSpeedBall) << "\ndelta_t=" << num(c.deltaT)
+      << "\ne_global=" << num(c.e) << "\nspeed_cap=" << num(c.ballTerminalVelocity)
+      << "\ngravity=" << b(c.gravity) << "\ngravity_strength=" << num(c.gravityStrength)
+      << "\nfriction=" << b(c.friction) << "\nfriction_coefficient=" << num(c.frictionCoefficient)
+      << "\nball_collision=" << b(c.ballCollision)
+      << "\nrandom_start_speed=" << num(c.randomStartSpeed) << "\nseed=" << c.seed << "\n";
+    o << "# --- heroes\n";
+    o << "spiderman_slows=" << b(c.spidermanSlows) << "\nslowdown_frames=" << num(c.slowdownFrames)
+      << "\nslowed_terminal_velocity=" << num(c.slowedTerminalVelocity)
+      << "\nvelocity_regain=" << num(c.velocityRegain)
+      << "\nsuperman_rotation_const=" << num(c.supermanRotationConst)
+      << "\nbatarang_rotate_factor=" << num(c.batarangRotateFactor)
+      << "\nweb_rotate_factor=" << num(c.webRotateFactor)
+      << "\nbatarang_size=" << num(c.batarangSize) << "\nweb_size=" << num(c.webSize)
+      << "\nlaser_width=" << num(c.laserWidth)
+      << "\ndamage_laser=" << num(c.damageLaser) << "\ndamage_batarang=" << num(c.damageBatarang)
+      << "\ndamage_web=" << num(c.damageWeb) << "\ndamage_hulk=" << num(c.damageHulk) << "\n";
+    o << "appearance_frames_super=" << c.appearanceFramesSuper << "\ngap_frames_super=" << c.gapFramesSuper
+      << "\nappearance_frames_home=" << c.appearanceFramesHome << "\ngap_frames_home=" << c.gapFramesHome
+      << "\nappearance_frames_bat=" << c.appearanceFramesBat << "\ngap_frames_bat=" << c.gapFramesBat
+      << "\nappearance_frames_spider=" << c.appearanceFramesSpider << "\ngap_frames_spider=" << c.gapFramesSpider << "\n";
+    o << "# --- animation\n";
+    o << "dyin_frames=" << c.dyinFrames << "\ndeath_shrink=" << num(c.deathShrink)
+      << "\nhurt_frames=" << c.hurtFrames << "\n";
+    o << "# --- sound\n";
+    o << "music=" << c.music << "\nmusic_volume=" << num(c.musicVolume)
+      << "\nvolume_ball_collide=" << num(c.volBallCollide) << "\nvolume_wall_collide=" << num(c.volWallCollide)
+      << "\nvolume_swish=" << num(c.volSwish) << "\nvolume_hurt=" << num(c.volHurt)
+      << "\nvolume_laser=" << num(c.volLaser) << "\nvolume_laser_home=" << num(c.volLaserHome)
+      << "\nvolume_thwok=" << num(c.volThwok) << "\n";
+    o << "# --- win condition\n";
+    o << "win_condition=" << wc[(int)c.winCondition] << "\nwin_target=" << c.winTarget
+      << "\nwinner_title=" << c.winnerTitle
+      << "\npost_death_idle_frames=" << c.postDeathIdleFrames
+      << "\nwinner_display_frames=" << c.winnerDisplayFrames
+      << "\nmax_round_seconds=" << num(c.maxRoundSeconds) << "\n";
+    o << "# --- balls: type:diameter:vx:vy:x:y:health:restitution:vmax:rot:takesSameDamage:image  (-1 = automatic)\n";
+    o << "radius=" << num(c.defaultDim / 2.f) << "\nclear_balls\n";
+    for (const BallSpec& s : c.balls)
+        o << "ball=" << s.type << ":" << num(s.dim) << ":" << num(s.vx) << ":" << num(s.vy) << ":"
+          << num(s.x) << ":" << num(s.y) << ":" << num(s.health) << ":" << num(s.restitution) << ":"
+          << num(s.vmax) << ":" << num(s.rotConst) << ":" << (s.takesSameDamage ? 1 : 0) << ":" << s.image << "\n";
+    return o.str();
+}
+
+inline bool saveConfig(const std::string& path, const std::vector<RoundConfig>& rounds) {
+    std::ofstream out(path);
+    if (!out) return false;
+    out << "# BallFarm presets. Written by the GUI; you may also edit by hand.\n"
+        << "# Every [round ...] block is a preset you can pick in the program.\n\n";
+    for (const RoundConfig& r : rounds) out << roundToText(r) << "\n";
+    return (bool)out;
+}
+
+// Human-readable problems that would break or ruin a round. Empty = fine.
+inline std::vector<std::string> validateRound(const RoundConfig& c) {
+    std::vector<std::string> errs;
+    if (c.balls.empty()) errs.push_back("Add at least one hero.");
+    if (c.winCondition == WinCondition::OnlyOneLives && c.balls.size() < 2)
+        errs.push_back("'Last one standing' needs at least 2 heroes.");
+    if (c.winCondition == WinCondition::OneCertainDies) {
+        bool present = false;
+        for (const BallSpec& b : c.balls)
+            if (b.type == c.winTarget) present = true;
+        if (!present) errs.push_back("The target hero is not in the lineup.");
+    }
+    for (const BallSpec& b : c.balls)
+        if (!findHero(b.type)) { errs.push_back("Unknown hero type '" + b.type + "'."); break; }
+    return errs;
 }

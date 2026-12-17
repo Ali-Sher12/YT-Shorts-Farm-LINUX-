@@ -1,57 +1,50 @@
-BallFarm -- config driven automation
-====================================
+BallFarm  -  hero ball round maker (GUI edition)
+=================================================
 
-SFML 3.1.0 (or compatible) is required to run.
+BUILD
+  Needs SFML 3 (static, like before) and a C++17 compiler.
+      make                       (SFML in ~/.local)
+      make SFML_DIR=/path/sfml   (SFML somewhere else)
+  Dear ImGui + ImGui-SFML are included in vendor/, nothing else to install.
+  If linking says a library is missing, pass it:  make EXTRA_LIBS=-lharfbuzz
+  (SFML 3.1 needs harfbuzz; 3.0.x does not).
 
-Building
---------
-    make compile
-    make run
+RUN  (from the folder that contains Data/, bin/ and config.txt)
+      ./ballfarm                 opens the GUI
+      ./ballfarm other.txt       use another config file
+      ./ballfarm --run           no clicking: record your last-used settings and quit
+      ./ballfarm --data DIR      use another Data folder
+  ffmpeg is taken from ./bin/ffmpeg, otherwise from your PATH.
 
-Running
--------
-    ./app                       uses config.txt in the current directory
-    ./app myconfig.txt          uses a different config file
+USING THE GUI
+  Left side = settings of ONE round, right side = preview.
+  Tabs: Round (win rule, winner screen) | Heroes (pick heroes + count, per-hero
+  overrides) | Arena (screen, polygon, physics) | Powers | Audio | Video | Info.
+  "Record round"  runs ONE round and saves ONE mp4.
+  "Preview only"  runs it on screen without saving.
+  "Preview winner screen" shows the winner banner with the first hero.
+  Presets = the [round ...] blocks of config.txt. "Save preset" writes them.
 
-The simulation is fully data driven. Every setting that used to be hardcoded
-in globals.h / main.cpp is now read from a plain text config file. One run can
-contain any number of rounds; after each round's winner banner is shown the
-program automatically advances to the next round and records a separate clip
-(output_1.mp4, output_2.mp4, ... or the `output=` value you specify).
+REMEMBERED SETTINGS AND VIDEOS
+  When you close the program (or start a round) your current settings are written
+  to last_session.txt and come back next time. Presets in config.txt are separate.
+  Videos go to the Videos folder next to the program and are numbered
+  automatically: 1.mp4, 2.mp4, 3.mp4 ... (change the folder or give a fixed file
+  name in the Video tab).
 
-Config file
------------
-Format: key=value, with '#' or '//' for comments. Blank lines are ignored.
+CONFIG FILE
+  Same format as before (old files still load). Every value is also in the GUI.
+  New keys: winner_title, record, output, video_crf, video_preset, seed,
+  random_start_speed, max_round_seconds, polygon_color/thickness, laser_width,
+  batarang_size, web_size, damage_laser/batarang/web/hulk.
+  Ball line:  ball=type:diameter:vx:vy:x:y:health:restitution:vmax:rot  (-1 = auto)
 
-    [round Some Name]     start a new round
-    key=value             set a value on the current round
-
-Rounds inherit the values of the round before them, so you only have to write
-the keys you want to change. See config.txt for a fully commented example
-listing every available key, including:
-
-  * Physics / globals: fps, screen dimensions, polygon sides, rotation
-    speeds, delta_t, restitution (e_global), speed cap, gravity, friction,
-    ball to ball collision, scrolling, health bars, all hero ability timing.
-  * Balls: `types=superman,batman` + `balls=3` to auto-generate balls, or
-    explicit `ball=type:dim:vx:vy:x:y:health:restitution:vmax:rot` lines for
-    per-ball control (type, size, starting velocity/position, health, etc.).
-  * Win conditions: all_die, any_one_dies, one_certain_dies (with
-    win_target=hero), only_one_lives.
-  * Music: `music=Data/Audio/songN.ogg`, `music_volume=`.
-  * Winner banner duration and per-round output filename.
-
-Win conditions
---------------
-  all_die           round ends when every ball is dead (draw)
-  any_one_dies      round ends on the first death
-  one_certain_dies  round ends when the hero named by win_target dies
-  only_one_lives    round ends when exactly one ball is alive
-
-The winner is printed to the console and shown as a banner before the next
-round starts automatically.
-
-Recording
----------
-The offline recorder built into recorder.h writes one video per round and
-mixes that round's audio. Nothing needs to be started manually.
+FILES
+  main.cpp   window, GUI panels, record flow
+  sim.h      arena, balls, hero powers, win logic, HUD, winner screen
+  config.h   settings + reading/writing config files
+  heroes.h   the hero table (add a new hero row here)
+  assets.h   loads pictures/sounds once
+  audio.h    logs sounds and mixes them into a WAV
+  recorder.h ffmpeg pipe + final mux
+  ui.h       small GUI widgets and theme
